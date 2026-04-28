@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}{{ title }} - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="fa fa-trophy"></i> {{ title }}</h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-8">
+                            {{ form.title|as_crispy_field }}
+                            {{ form.description|as_crispy_field }}
+                        </div>
+                        <div class="col-md-4">
+                            {{ form.start_time|as_crispy_field }}
+                            {{ form.end_time|as_crispy_field }}
+                            {{ form.is_public|as_crispy_field }}
+                            {{ form.password|as_crispy_field }}
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="fa fa-save"></i> 保存比赛
+                        </button>
+                        <a href="{% url 'contests:contest_list' %}" class="btn btn-secondary btn-lg ml-2">
+                            <i class="fa fa-times"></i> 取消
+                        </a>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer">
+                <div class="alert alert-info mb-0">
+                    <i class="fa fa-info-circle"></i> 提示: 创建比赛后，您需要为比赛添加题目。
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

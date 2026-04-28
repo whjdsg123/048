@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}提交代码 - {{ contest.title }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <div class="card shadow sidebar">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-info-circle"></i> 题目信息</h5>
+            </div>
+            <div class="card-body">
+                <h5>{{ contest_problem.letter }}. {{ problem.title }}</h5>
+                <hr>
+                <p><strong>时间限制:</strong> {{ problem.time_limit }}ms</p>
+                <p><strong>内存限制:</strong> {{ problem.memory_limit }}MB</p>
+                <p><strong>分值:</strong> {{ contest_problem.points }} 分</p>
+                <hr>
+                <a href="{% url 'contests:contest_problem_detail' contest.id contest_problem.problem_order %}" class="btn btn-info btn-block">
+                    <i class="fa fa-eye"></i> 查看题目
+                </a>
+                <a href="{% url 'contests:contest_detail' contest.id %}" class="btn btn-secondary btn-block mt-2">
+                    <i class="fa fa-arrow-left"></i> 返回比赛
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-9">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="fa fa-code"></i> 提交代码 - {{ contest.title }}
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="form-group">
+                        <label for="id_language"><i class="fa fa-code"></i> 选择编程语言</label>
+                        <select class="form-control" id="id_language" name="language">
+                            <option value="cpp">C++</option>
+                            <option value="c">C</option>
+                            <option value="java">Java</option>
+                            <option value="python">Python</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="id_code"><i class="fa fa-file-text"></i> 代码</label>
+                        <textarea class="form-control code-editor" id="id_code" name="code" rows="20" placeholder="在此输入您的代码..."></textarea>
+                        <small class="text-muted">提示: 请确保代码可以正确编译和运行</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <button type="submit" class="btn btn-primary btn-lg" onclick="return confirm('确定要提交代码吗？');">
+                            <i class="fa fa-paper-plane"></i> 提交代码
+                        </button>
+                        <a href="{% url 'contests:contest_my_submissions' contest.id %}" class="btn btn-info btn-lg ml-2">
+                            <i class="fa fa-history"></i> 我的提交
+                        </a>
+                        <a href="{% url 'contests:contest_detail' contest.id %}" class="btn btn-secondary btn-lg ml-2">
+                            <i class="fa fa-times"></i> 取消
+                        </a>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer">
+                <div class="alert alert-info mb-0">
+                    <i class="fa fa-info-circle"></i> 提示: 
+                    <ul class="mb-0 mt-2">
+                        <li>请确保代码符合题目要求的输入输出格式</li>
+                        <li>注意时间和内存限制</li>
+                        <li>提交后系统会自动进行评测</li>
+                        <li>比赛中的提交会影响排名</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

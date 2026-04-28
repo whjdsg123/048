@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ contest.title }} - 排名{% endblock %}
+
+{% block content %}
+<div class="card shadow">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h4 class="mb-0"><i class="fa fa-bar-chart"></i> {{ contest.title }} - 排名</h4>
+        <a href="{% url 'contests:contest_detail' contest.id %}" class="btn btn-secondary btn-sm">
+            <i class="fa fa-arrow-left"></i> 返回比赛详情
+        </a>
+    </div>
+    <div class="card-body">
+        {% if rankings %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">排名</th>
+                        <th>用户</th>
+                        <th style="width: 100px;">总得分</th>
+                        <th style="width: 100px;">总罚时</th>
+                        <th style="width: 120px;">解决题目数</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ranking in rankings %}
+                    <tr>
+                        <td>
+                            {% if forloop.counter == 1 %}
+                                <span class="text-warning"><i class="fa fa-trophy"></i> #{{ forloop.counter }}</span>
+                            {% elif forloop.counter == 2 %}
+                                <span class="text-secondary"><i class="fa fa-trophy"></i> #{{ forloop.counter }}</span>
+                            {% elif forloop.counter == 3 %}
+                                <span class="text-danger"><i class="fa fa-trophy"></i> #{{ forloop.counter }}</span>
+                            {% else %}
+                                <span class="text-muted">#{{ forloop.counter }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'users:user_detail' ranking.participation.user.username %}">
+                                {% if ranking.participation.user.avatar %}
+                                    <img src="{{ ranking.participation.user.avatar.url }}" alt="" class="rounded-circle" style="width: 30px; height: 30px; object-fit: cover;">
+                                {% else %}
+                                    <div class="rounded-circle bg-secondary d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px;">
+                                        <i class="fa fa-user text-white" style="font-size: 14px;"></i>
+                                    </div>
+                                {% endif %}
+                                {{ ranking.participation.user.username }}
+                            </a>
+                        </td>
+                        <td>
+                            <strong class="text-success">{{ ranking.total_score }}</strong>
+                        </td>
+                        <td>{{ ranking.total_penalty }}</td>
+                        <td>{{ ranking.solved_problems }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        {% if rankings.paginator.num_pages > 1 %}
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if rankings.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ rankings.previous_page_number }}">上一页</a>
+                </li>
+                {% endif %}
+                
+                {% for num in rankings.paginator.page_range %}
+                    {% if rankings.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if rankings.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ rankings.next_page_number }}">下一页</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fa fa-bar-chart text-muted" style="font-size: 4em;"></i>
+            <h3 class="mt-3 text-muted">暂无排名数据</h3>
+            <p class="text-muted">请等待用户提交答案后查看排名。</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

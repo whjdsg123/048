@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+
+{% block title %}题目列表 - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <div class="card shadow sidebar">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-filter"></i> 筛选</h5>
+            </div>
+            <div class="card-body">
+                <form method="get">
+                    <div class="form-group">
+                        <label>难度</label>
+                        <select class="form-control" name="difficulty" onchange="this.form.submit()">
+                            <option value="">全部</option>
+                            <option value="easy" {% if difficulty == 'easy' %}selected{% endif %}>简单</option>
+                            <option value="medium" {% if difficulty == 'medium' %}selected{% endif %}>中等</option>
+                            <option value="hard" {% if difficulty == 'hard' %}selected{% endif %}>困难</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>搜索</label>
+                        <input type="text" class="form-control" name="search" value="{{ search }}" placeholder="搜索题目...">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">
+                        <i class="fa fa-search"></i> 搜索
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-9">
+        <div class="card shadow">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0"><i class="fa fa-list"></i> 题目列表</h4>
+                {% if user.is_staff or user.is_superuser %}
+                <a href="{% url 'problems:problem_create' %}" class="btn btn-success btn-sm">
+                    <i class="fa fa-plus"></i> 创建题目
+                </a>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th style="width: 80px;">#</th>
+                                <th>标题</th>
+                                <th style="width: 100px;">难度</th>
+                                <th style="width: 100px;">通过率</th>
+                                <th style="width: 150px;">提交/通过</th>
+                                <th style="width: 120px;">状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for problem in problems %}
+                            <tr>
+                                <td>{{ problem.id }}</td>
+                                <td>
+                                    <a href="{% url 'problems:problem_detail' problem.id %}">
+                                        {{ problem.title }}
+                                    </a>
+                                    {% for tag in problem.tags.all %}
+                                        <span class="badge badge-info ml-1">{{ tag.name }}</span>
+                                    {% endfor %}
+                                </td>
+                                <td>
+                                    {% if problem.difficulty == 'easy' %}
+                                        <span class="difficulty-easy">简单</span>
+                                    {% elif problem.difficulty == 'medium' %}
+                                        <span class="difficulty-medium">中等</span>
+                                    {% else %}
+                                        <span class="difficulty-hard">困难</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="progress" style="height: 20px;">
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ problem.acceptance_rate }}%;">
+                                            {{ problem.acceptance_rate }}%
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="text-primary">{{ problem.total_submissions }}</span>
+                                    /
+                                    <span class="text-success">{{ problem.total_accepted }}</span>
+                                </td>
+                                <td>
+                                    {% if problem.id in user_solved %}
+                                        <span class="badge badge-success">
+                                            <i class="fa fa-check"></i> 已解决
+                                        </span>
+                                    {% else %}
+                                        <span class="badge badge-secondary">未尝试</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">暂无题目</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {% if problems.paginator.num_pages > 1 %}
+                <nav aria-label="Page navigation">
+                    <ul class="pagination justify-content-center">
+                        {% if problems.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ problems.previous_page_number }}{% if difficulty %}&difficulty={{ difficulty }}{% endif %}{% if search %}&search={{ search }}{% endif %}">上一页</a>
+                        </li>
+                        {% endif %}
+                        
+                        {% for num in problems.paginator.page_range %}
+                            {% if problems.number == num %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ num }}</span>
+                            </li>
+                            {% else %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ num }}{% if difficulty %}&difficulty={{ difficulty }}{% endif %}{% if search %}&search={{ search }}{% endif %}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if problems.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ problems.next_page_number }}{% if difficulty %}&difficulty={{ difficulty }}{% endif %}{% if search %}&search={{ search }}{% endif %}">下一页</a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

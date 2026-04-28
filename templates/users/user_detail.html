@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ profile_user.username }} - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card shadow">
+            <div class="card-body text-center">
+                {% if profile_user.avatar %}
+                    <img src="{{ profile_user.avatar.url }}" alt="头像" class="rounded-circle mb-3" style="width: 150px; height: 150px; object-fit: cover;">
+                {% else %}
+                    <div class="rounded-circle bg-secondary mb-3 mx-auto d-flex align-items-center justify-content-center" style="width: 150px; height: 150px;">
+                        <i class="fa fa-user text-white" style="font-size: 80px;"></i>
+                    </div>
+                {% endif %}
+                <h3>{{ profile_user.username }}</h3>
+                <p class="text-muted">{{ profile_user.nickname }}</p>
+                {% if profile_user.bio %}
+                <p>{{ profile_user.bio }}</p>
+                {% endif %}
+                <hr>
+                <div class="row text-center">
+                    <div class="col-4">
+                        <h4 class="text-primary">{{ solved_problems }}</h4>
+                        <small class="text-muted">已解决</small>
+                    </div>
+                    <div class="col-4">
+                        <h4 class="text-success">{{ profile_user.total_submissions }}</h4>
+                        <small class="text-muted">总提交</small>
+                    </div>
+                    <div class="col-4">
+                        <h4 class="text-warning">{{ profile_user.rating }}</h4>
+                        <small class="text-muted">Rating</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        {% if submission_stats %}
+        <div class="card shadow mt-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-pie-chart"></i> 提交统计</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-group">
+                    {% for stat in submission_stats %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span class="badge badge-{{ stat.status }}">{{ stat.get_status_display }}</span>
+                        <span class="badge badge-pill badge-secondary">{{ stat.count }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-history"></i> 提交记录</h5>
+            </div>
+            <div class="card-body">
+                {% if submissions %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>题目</th>
+                                <th>状态</th>
+                                <th>语言</th>
+                                <th>执行时间</th>
+                                <th>内存</th>
+                                <th>提交时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for submission in submissions %}
+                            <tr>
+                                <td>
+                                    <a href="{% url 'submissions:submission_detail' submission.id %}">
+                                        {{ submission.id }}
+                                    </a>
+                                </td>
+                                <td>
+                                    <a href="{% url 'problems:problem_detail' submission.problem.id %}">
+                                        {{ submission.problem.title }}
+                                    </a>
+                                </td>
+                                <td>
+                                    <span class="badge badge-{{ submission.status }}">{{ submission.get_status_display }}</span>
+                                </td>
+                                <td>{{ submission.get_language_display }}</td>
+                                <td>{% if submission.execution_time %}{{ submission.execution_time }}ms{% else %}-{% endif %}</td>
+                                <td>{% if submission.memory_used %}{{ submission.memory_used }}KB{% else %}-{% endif %}</td>
+                                <td>{{ submission.submitted_at|date:"Y-m-d H:i" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted text-center">暂无提交记录</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

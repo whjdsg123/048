@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+
+{% block title %}比赛列表 - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <div class="card shadow sidebar">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-filter"></i> 筛选</h5>
+            </div>
+            <div class="list-group list-group-flush">
+                <a href="{% url 'contests:contest_list' %}" class="list-group-item list-group-item-action {% if not status %}active{% endif %}">
+                    <i class="fa fa-list"></i> 全部比赛
+                </a>
+                <a href="{% url 'contests:contest_list' %}?status=upcoming" class="list-group-item list-group-item-action {% if status == 'upcoming' %}active{% endif %}">
+                    <i class="fa fa-clock-o"></i> 即将开始
+                </a>
+                <a href="{% url 'contests:contest_list' %}?status=running" class="list-group-item list-group-item-action {% if status == 'running' %}active{% endif %}">
+                    <i class="fa fa-play"></i> 进行中
+                </a>
+                <a href="{% url 'contests:contest_list' %}?status=ended" class="list-group-item list-group-item-action {% if status == 'ended' %}active{% endif %}">
+                    <i class="fa fa-check"></i> 已结束
+                </a>
+            </div>
+        </div>
+        
+        {% if user.is_staff or user.is_superuser %}
+        <div class="card shadow mt-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-cog"></i> 管理</h5>
+            </div>
+            <div class="card-body">
+                <a href="{% url 'contests:contest_create' %}" class="btn btn-success btn-block">
+                    <i class="fa fa-plus"></i> 创建比赛
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="col-md-9">
+        <div class="card shadow">
+            <div class="card-header">
+                <h4 class="mb-0"><i class="fa fa-trophy"></i> 比赛列表</h4>
+            </div>
+            <div class="card-body">
+                {% for contest in contests %}
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <a href="{% url 'contests:contest_detail' contest.id %}">{{ contest.title }}</a>
+                        </h5>
+                        {% if contest.status == 'upcoming' %}
+                            <span class="badge badge-secondary">即将开始</span>
+                        {% elif contest.status == 'running' %}
+                            <span class="badge badge-success">进行中</span>
+                        {% else %}
+                            <span class="badge badge-dark">已结束</span>
+                        {% endif %}
+                    </div>
+                    <div class="card-body">
+                        {% if contest.description %}
+                        <p class="card-text">{{ contest.description|truncatechars:200 }}</p>
+                        {% endif %}
+                        <div class="row">
+                            <div class="col-md-3">
+                                <strong><i class="fa fa-clock-o"></i> 开始时间:</strong><br>
+                                {{ contest.start_time|date:"Y-m-d H:i" }}
+                            </div>
+                            <div class="col-md-3">
+                                <strong><i class="fa fa-clock-o"></i> 结束时间:</strong><br>
+                                {{ contest.end_time|date:"Y-m-d H:i" }}
+                            </div>
+                            <div class="col-md-3">
+                                <strong><i class="fa fa-file-text"></i> 题目数:</strong><br>
+                                {{ contest.problems.count }} 题
+                            </div>
+                            <div class="col-md-3">
+                                <strong><i class="fa fa-user"></i> 参赛人数:</strong><br>
+                                {{ contest.registered_users.count }} 人
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <a href="{% url 'contests:contest_detail' contest.id %}" class="btn btn-primary">
+                            <i class="fa fa-eye"></i> 查看详情
+                        </a>
+                        {% if contest.status == 'upcoming' and user.is_authenticated %}
+                            {% if not contest.is_user_registered %}
+                            <a href="{% url 'contests:contest_register' contest.id %}" class="btn btn-success ml-2">
+                                <i class="fa fa-sign-in"></i> 注册比赛
+                            </a>
+                            {% else %}
+                            <span class="btn btn-secondary ml-2 disabled">
+                                <i class="fa fa-check"></i> 已注册
+                            </span>
+                            {% endif %}
+                        {% endif %}
+                        {% if contest.status == 'running' and user.is_authenticated and contest.is_user_registered %}
+                        <a href="{% url 'contests:contest_rankings' contest.id %}" class="btn btn-info ml-2">
+                            <i class="fa fa-bar-chart"></i> 实时排名
+                        </a>
+                        {% endif %}
+                        {% if contest.status == 'ended' %}
+                        <a href="{% url 'contests:contest_rankings' contest.id %}" class="btn btn-info ml-2">
+                            <i class="fa fa-bar-chart"></i> 查看排名
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center py-5">
+                    <i class="fa fa-trophy text-muted" style="font-size: 4em;"></i>
+                    <h3 class="mt-3 text-muted">暂无比赛</h3>
+                    <p class="text-muted">请稍后再来查看，或关注我们的公告。</p>
+                </div>
+                {% endfor %}
+                
+                {% if contests.paginator.num_pages > 1 %}
+                <nav aria-label="Page navigation">
+                    <ul class="pagination justify-content-center">
+                        {% if contests.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ contests.previous_page_number }}{% if status %}&status={{ status }}{% endif %}">上一页</a>
+                        </li>
+                        {% endif %}
+                        
+                        {% for num in contests.paginator.page_range %}
+                            {% if contests.number == num %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ num }}</span>
+                            </li>
+                            {% else %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ num }}{% if status %}&status={{ status }}{% endif %}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if contests.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ contests.next_page_number }}{% if status %}&status={{ status }}{% endif %}">下一页</a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

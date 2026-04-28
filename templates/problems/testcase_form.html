@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}添加测试用例 - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header bg-info text-white">
+                <h4 class="mb-0"><i class="fa fa-plus"></i> {{ title }} - {{ problem.title }}</h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form|crispy }}
+                    <div class="form-group">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fa fa-plus"></i> 添加测试用例
+                        </button>
+                        <a href="{% url 'problems:problem_detail' problem.id %}" class="btn btn-secondary ml-2">
+                            <i class="fa fa-arrow-left"></i> 返回题目
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card shadow">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-list"></i> 已有测试用例 ({{ test_cases|length }})</h5>
+            </div>
+            <div class="card-body">
+                {% if test_cases %}
+                <div class="list-group">
+                    {% for test_case in test_cases %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>测试用例 {{ forloop.counter }}</strong>
+                                {% if test_case.is_sample %}
+                                <span class="badge badge-success ml-1">样例</span>
+                                {% endif %}
+                                <br>
+                                <small class="text-muted">分值: {{ test_case.points }}</small>
+                            </div>
+                            <form method="post" action="{% url 'problems:testcase_delete' test_case.id %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('确定要删除这个测试用例吗？');">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted text-center">暂无测试用例</p>
+                {% endif %}
+            </div>
+            <div class="card-footer">
+                <div class="alert alert-info mb-0">
+                    <i class="fa fa-info-circle"></i> 请确保添加了足够的测试用例，包括边界情况和特殊输入。
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
