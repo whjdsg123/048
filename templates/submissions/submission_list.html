@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+
+{% block title %}提交记录 - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="card shadow">
+    <div class="card-header">
+        <div class="row">
+            <div class="col-md-6">
+                <h4 class="mb-0"><i class="fa fa-history"></i> 提交记录</h4>
+            </div>
+            <div class="col-md-6 text-right">
+                <form method="get" class="form-inline">
+                    <input type="text" class="form-control mr-2" name="username" value="{{ username }}" placeholder="用户名">
+                    <select class="form-control mr-2" name="status">
+                        <option value="">全部状态</option>
+                        <option value="AC" {% if status == 'AC' %}selected{% endif %}>Accepted</option>
+                        <option value="WA" {% if status == 'WA' %}selected{% endif %}>Wrong Answer</option>
+                        <option value="TLE" {% if status == 'TLE' %}selected{% endif %}>Time Limit Exceeded</option>
+                        <option value="MLE" {% if status == 'MLE' %}selected{% endif %}>Memory Limit Exceeded</option>
+                        <option value="RE" {% if status == 'RE' %}selected{% endif %}>Runtime Error</option>
+                        <option value="CE" {% if status == 'CE' %}selected{% endif %}>Compile Error</option>
+                        <option value="PD" {% if status == 'PD' %}selected{% endif %}>Pending</option>
+                    </select>
+                    <select class="form-control mr-2" name="language">
+                        <option value="">全部语言</option>
+                        <option value="cpp" {% if language == 'cpp' %}selected{% endif %}>C++</option>
+                        <option value="c" {% if language == 'c' %}selected{% endif %}>C</option>
+                        <option value="java" {% if language == 'java' %}selected{% endif %}>Java</option>
+                        <option value="python" {% if language == 'python' %}selected{% endif %}>Python</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-search"></i> 筛选
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">#</th>
+                        <th>用户</th>
+                        <th>题目</th>
+                        <th style="width: 100px;">状态</th>
+                        <th style="width: 80px;">得分</th>
+                        <th style="width: 100px;">语言</th>
+                        <th style="width: 100px;">执行时间</th>
+                        <th style="width: 100px;">内存</th>
+                        <th style="width: 150px;">提交时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for submission in submissions %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'submissions:submission_detail' submission.id %}">
+                                {{ submission.id }}
+                            </a>
+                        </td>
+                        <td>
+                            <a href="{% url 'users:user_detail' submission.user.username %}">
+                                {{ submission.user.username }}
+                            </a>
+                        </td>
+                        <td>
+                            <a href="{% url 'problems:problem_detail' submission.problem.id %}">
+                                {{ submission.problem.title }}
+                            </a>
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ submission.status }}">{{ submission.get_status_display }}</span>
+                        </td>
+                        <td>{{ submission.score }}</td>
+                        <td>{{ submission.get_language_display }}</td>
+                        <td>{% if submission.execution_time %}{{ submission.execution_time }}ms{% else %}-{% endif %}</td>
+                        <td>{% if submission.memory_used %}{{ submission.memory_used }}KB{% else %}-{% endif %}</td>
+                        <td>{{ submission.submitted_at|date:"Y-m-d H:i" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted">暂无提交记录</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        {% if submissions.paginator.num_pages > 1 %}
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if submissions.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ submissions.previous_page_number }}{% if username %}&username={{ username }}{% endif %}{% if status %}&status={{ status }}{% endif %}{% if language %}&language={{ language }}{% endif %}">上一页</a>
+                </li>
+                {% endif %}
+                
+                {% for num in submissions.paginator.page_range %}
+                    {% if submissions.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}{% if username %}&username={{ username }}{% endif %}{% if status %}&status={{ status }}{% endif %}{% if language %}&language={{ language }}{% endif %}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if submissions.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ submissions.next_page_number }}{% if username %}&username={{ username }}{% endif %}{% if status %}&status={{ status }}{% endif %}{% if language %}&language={{ language }}{% endif %}">下一页</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

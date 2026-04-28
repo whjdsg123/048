@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+
+{% block title %}删除题目 - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-header bg-danger text-white">
+                <h4 class="mb-0"><i class="fa fa-exclamation-triangle"></i> 确认删除</h4>
+            </div>
+            <div class="card-body">
+                <p class="lead">您确定要删除题目 "{{ problem.title }}" 吗？</p>
+                <div class="alert alert-warning">
+                    <strong>警告:</strong> 此操作不可撤销。删除后该题目及其所有测试用例、提交记录将被永久删除。
+                </div>
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fa fa-trash"></i> 确认删除
+                    </button>
+                    <a href="{% url 'problems:problem_detail' problem.id %}" class="btn btn-secondary ml-2">
+                        <i class="fa fa-times"></i> 取消
+                    </a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

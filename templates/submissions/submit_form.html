@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}提交代码 - {{ problem.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .code-editor {
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 14px;
+        line-height: 1.5;
+        tab-size: 4;
+    }
+    .language-selector {
+        margin-bottom: 15px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <div class="card shadow sidebar">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-info-circle"></i> 题目信息</h5>
+            </div>
+            <div class="card-body">
+                <h5><a href="{% url 'problems:problem_detail' problem.id %}">{{ problem.title }}</a></h5>
+                <hr>
+                <p><strong>时间限制:</strong> {{ problem.time_limit }}ms</p>
+                <p><strong>内存限制:</strong> {{ problem.memory_limit }}MB</p>
+                <p><strong>难度:</strong> 
+                    {% if problem.difficulty == 'easy' %}
+                        <span class="text-success">简单</span>
+                    {% elif problem.difficulty == 'medium' %}
+                        <span class="text-warning">中等</span>
+                    {% else %}
+                        <span class="text-danger">困难</span>
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        
+        {% if recent_submissions %}
+        <div class="card shadow mt-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-history"></i> 最近提交</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>状态</th>
+                                <th>语言</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for submission in recent_submissions %}
+                            <tr>
+                                <td>
+                                    <a href="{% url 'submissions:submission_detail' submission.id %}">
+                                        {{ submission.id }}
+                                    </a>
+                                </td>
+                                <td>
+                                    <span class="badge badge-{{ submission.status }}">{{ submission.get_status_display }}</span>
+                                </td>
+                                <td>{{ submission.get_language_display }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="col-md-9">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="fa fa-code"></i> 提交代码 - {{ problem.title }}</h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="form-group language-selector">
+                        <label for="id_language"><i class="fa fa-code"></i> 选择编程语言</label>
+                        <select class="form-control" id="id_language" name="language">
+                            {% for value, label in form.language.field.choices %}
+                            <option value="{{ value }}" {% if form.language.value == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="id_code"><i class="fa fa-file-text"></i> 代码</label>
+                        <textarea class="form-control code-editor" id="id_code" name="code" rows="20" placeholder="在此输入您的代码..."></textarea>
+                        <small class="text-muted">提示: 请确保代码可以正确编译和运行</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <button type="submit" class="btn btn-primary btn-lg" onclick="return confirm('确定要提交代码吗？');">
+                            <i class="fa fa-paper-plane"></i> 提交代码
+                        </button>
+                        <a href="{% url 'problems:problem_detail' problem.id %}" class="btn btn-secondary btn-lg ml-2">
+                            <i class="fa fa-times"></i> 取消
+                        </a>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer">
+                <div class="alert alert-info mb-0">
+                    <i class="fa fa-info-circle"></i> 提示: 
+                    <ul class="mb-0 mt-2">
+                        <li>请确保代码符合题目要求的输入输出格式</li>
+                        <li>注意时间和内存限制</li>
+                        <li>提交后系统会自动进行评测</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

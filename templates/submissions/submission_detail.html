@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+
+{% block title %}提交详情 #{{ submission.id }} - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="card shadow mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h4 class="mb-0"><i class="fa fa-info-circle"></i> 提交详情 #{{ submission.id }}</h4>
+        <div>
+            <span class="badge badge-{{ submission.status }} badge-pill" style="font-size: 1.2em;">
+                {{ submission.get_status_display }}
+            </span>
+            {% if user.is_staff or user.is_superuser %}
+            <a href="{% url 'submissions:rejudge_submission' submission.id %}" class="btn btn-warning btn-sm ml-2">
+                <i class="fa fa-refresh"></i> 重新评测
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5><i class="fa fa-user"></i> 用户</h5>
+                        <a href="{% url 'users:user_detail' submission.user.username %}">
+                            {{ submission.user.username }}
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5><i class="fa fa-file-text"></i> 题目</h5>
+                        <a href="{% url 'problems:problem_detail' submission.problem.id %}">
+                            {{ submission.problem.title }}
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5><i class="fa fa-code"></i> 语言</h5>
+                        {{ submission.get_language_display }}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5><i class="fa fa-clock-o"></i> 提交时间</h5>
+                        {{ submission.submitted_at|date:"Y-m-d H:i:s" }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <hr>
+        
+        <div class="row">
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5><i class="fa fa-star"></i> 得分</h5>
+                        <h3 class="text-primary">{{ submission.score }}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5><i class="fa fa-tachometer"></i> 执行时间</h5>
+                        <h3 class="text-success">{% if submission.execution_time %}{{ submission.execution_time }}ms{% else %}-{% endif %}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5><i class="fa fa-microchip"></i> 使用内存</h5>
+                        <h3 class="text-warning">{% if submission.memory_used %}{{ submission.memory_used }}KB{% else %}-{% endif %}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        {% if submission.error_message %}
+        <div class="alert alert-danger mt-3">
+            <h5><i class="fa fa-exclamation-triangle"></i> 错误信息</h5>
+            <pre>{{ submission.error_message }}</pre>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if can_view_code %}
+<div class="card shadow mb-3">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fa fa-code"></i> 提交代码</h5>
+    </div>
+    <div class="card-body">
+        <pre><code class="language-{{ submission.language }}">{{ submission.code }}</code></pre>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">
+    <i class="fa fa-info-circle"></i> 您没有权限查看此代码。只有提交者和管理员可以查看。
+</div>
+{% endif %}
+
+{% if test_case_results %}
+<div class="card shadow">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fa fa-list"></i> 测试用例结果</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">#</th>
+                        <th style="width: 100px;">状态</th>
+                        <th style="width: 100px;">得分</th>
+                        <th style="width: 100px;">执行时间</th>
+                        <th style="width: 100px;">内存</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for result in test_case_results %}
+                    <tr data-toggle="collapse" data-target="#details-{{ result.id }}" style="cursor: pointer;">
+                        <td>{{ result.test_case_order }}</td>
+                        <td>
+                            <span class="badge badge-{{ result.status }}">{{ result.get_status_display }}</span>
+                        </td>
+                        <td>{{ result.points }}</td>
+                        <td>{% if result.execution_time %}{{ result.execution_time }}ms{% else %}-{% endif %}</td>
+                        <td>{% if result.memory_used %}{{ result.memory_used }}KB{% else %}-{% endif %}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="5" class="p-0">
+                            <div id="details-{{ result.id }}" class="collapse">
+                                <div class="card-body bg-light">
+                                    {% if result.actual_output %}
+                                    <h6><i class="fa fa-arrow-right"></i> 实际输出:</h6>
+                                    <pre class="bg-white p-2 border">{{ result.actual_output }}</pre>
+                                    {% endif %}
+                                    {% if result.expected_output %}
+                                    <h6><i class="fa fa-check"></i> 预期输出:</h6>
+                                    <pre class="bg-white p-2 border">{{ result.expected_output }}</pre>
+                                    {% endif %}
+                                    {% if result.error_message %}
+                                    <h6><i class="fa fa-exclamation-triangle"></i> 错误信息:</h6>
+                                    <pre class="bg-white p-2 border text-danger">{{ result.error_message }}</pre>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <small class="text-muted"><i class="fa fa-info-circle"></i> 点击测试用例行查看详细信息</small>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

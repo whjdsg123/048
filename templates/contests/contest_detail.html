@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ contest.title }} - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="card shadow mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h4 class="mb-0"><i class="fa fa-trophy"></i> {{ contest.title }}</h4>
+        <div>
+            {% if is_upcoming %}
+                <span class="badge badge-secondary">即将开始</span>
+            {% elif is_running %}
+                <span class="badge badge-success">进行中</span>
+            {% else %}
+                <span class="badge badge-dark">已结束</span>
+            {% endif %}
+            {% if user.is_staff or user.is_superuser %}
+            <a href="{% url 'contests:contest_edit' contest.id %}" class="btn btn-warning btn-sm ml-2">
+                <i class="fa fa-edit"></i> 编辑
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card-body">
+        {% if contest.description %}
+        <div class="mb-4">
+            <h5><i class="fa fa-file-text"></i> 比赛描述</h5>
+            <p>{{ contest.description|linebreaks }}</p>
+        </div>
+        {% endif %}
+        
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <i class="fa fa-clock-o text-primary" style="font-size: 2em;"></i>
+                        <h5 class="mt-2">开始时间</h5>
+                        <p class="mb-0">{{ contest.start_time|date:"Y-m-d H:i" }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <i class="fa fa-flag text-danger" style="font-size: 2em;"></i>
+                        <h5 class="mt-2">结束时间</h5>
+                        <p class="mb-0">{{ contest.end_time|date:"Y-m-d H:i" }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <i class="fa fa-file-text text-success" style="font-size: 2em;"></i>
+                        <h5 class="mt-2">题目数量</h5>
+                        <p class="mb-0">{{ contest_problems|length }} 题</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <i class="fa fa-users text-warning" style="font-size: 2em;"></i>
+                        <h5 class="mt-2">参赛人数</h5>
+                        <p class="mb-0">{{ contest.registered_users.count }} 人</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="text-center mb-4">
+            {% if is_upcoming %}
+                {% if not is_registered %}
+                <a href="{% url 'contests:contest_register' contest.id %}" class="btn btn-success btn-lg">
+                    <i class="fa fa-sign-in"></i> 注册比赛
+                </a>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="fa fa-check"></i> 您已注册此比赛，请等待比赛开始。
+                </div>
+                {% endif %}
+            {% elif is_running and is_registered %}
+                <div class="alert alert-success">
+                    <i class="fa fa-play"></i> 比赛进行中！请在下方题目列表中选择题目开始答题。
+                </div>
+            {% elif is_ended %}
+                <a href="{% url 'contests:contest_rankings' contest.id %}" class="btn btn-info btn-lg">
+                    <i class="fa fa-bar-chart"></i> 查看排名
+                </a>
+            {% elif not is_registered and not is_upcoming %}
+                <div class="alert alert-warning">
+                    <i class="fa fa-exclamation-triangle"></i> 您需要先注册比赛才能查看题目。
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if can_view_problems %}
+<div class="card shadow">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fa fa-list"></i> 题目列表</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">#</th>
+                        <th>题目</th>
+                        <th style="width: 100px;">分值</th>
+                        <th style="width: 120px;">状态</th>
+                        {% if is_running %}
+                        <th style="width: 100px;">操作</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for contest_problem in contest_problems %}
+                    <tr>
+                        <td>{{ contest_problem.letter }}</td>
+                        <td>
+                            <a href="{% url 'contests:contest_problem_detail' contest.id contest_problem.problem_order %}">
+                                {{ contest_problem.problem.title }}
+                            </a>
+                        </td>
+                        <td>{{ contest_problem.points }}</td>
+                        <td>
+                            {% if contest_problem.user_status == 'solved' %}
+                                <span class="badge badge-success">
+                                    <i class="fa fa-check"></i> 已解决
+                                </span>
+                            {% elif contest_problem.attempts > 0 %}
+                                <span class="badge badge-warning">
+                                    <i class="fa fa-times"></i> 尝试{{ contest_problem.attempts }}次
+                                </span>
+                            {% else %}
+                                <span class="badge badge-secondary">未尝试</span>
+                            {% endif %}
+                        </td>
+                        {% if is_running %}
+                        <td>
+                            <a href="{% url 'contests:contest_submit' contest.id contest_problem.problem_order %}" class="btn btn-primary btn-sm">
+                                <i class="fa fa-code"></i> 提交
+                            </a>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
