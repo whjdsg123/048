@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}注册比赛 - {{ contest.title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h4 class="mb-0"><i class="fa fa-sign-in"></i> 注册比赛</h4>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <h5><i class="fa fa-info-circle"></i> 比赛信息</h5>
+                    <p><strong>比赛名称:</strong> {{ contest.title }}</p>
+                    <p><strong>开始时间:</strong> {{ contest.start_time|date:"Y-m-d H:i" }}</p>
+                    <p><strong>结束时间:</strong> {{ contest.end_time|date:"Y-m-d H:i" }}</p>
+                    <p><strong>题目数量:</strong> {{ contest.problems.count }} 题</p>
+                    {% if contest.description %}
+                    <p><strong>描述:</strong> {{ contest.description|truncatechars:100 }}</p>
+                    {% endif %}
+                </div>
+                
+                {% if contest.password %}
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form|crispy }}
+                    <div class="form-group">
+                        <button type="submit" class="btn btn-success btn-block">
+                            <i class="fa fa-sign-in"></i> 确认注册
+                        </button>
+                        <a href="{% url 'contests:contest_detail' contest.id %}" class="btn btn-secondary btn-block mt-2">
+                            <i class="fa fa-times"></i> 取消
+                        </a>
+                    </div>
+                </form>
+                {% else %}
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="alert alert-warning">
+                        <i class="fa fa-exclamation-triangle"></i> 确认要参加此比赛吗？
+                    </div>
+                    <button type="submit" class="btn btn-success btn-block">
+                        <i class="fa fa-check"></i> 确认注册
+                    </button>
+                    <a href="{% url 'contests:contest_detail' contest.id %}" class="btn btn-secondary btn-block mt-2">
+                        <i class="fa fa-times"></i> 取消
+                    </a>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

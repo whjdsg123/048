@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+
+{% block title %}题解 - 在线编程竞赛平台{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <div class="card shadow sidebar">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-filter"></i> 筛选</h5>
+            </div>
+            <div class="card-body">
+                <form method="get">
+                    <div class="form-group">
+                        <label>搜索</label>
+                        <input type="text" class="form-control" name="search" value="{{ search }}" placeholder="搜索题解...">
+                    </div>
+                    <div class="form-group">
+                        <label>编程语言</label>
+                        <select class="form-control" name="language">
+                            <option value="">全部语言</option>
+                            {% for lang in languages %}
+                            <option value="{{ lang }}" {% if language == lang %}selected{% endif %}>{{ lang }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">
+                        <i class="fa fa-search"></i> 搜索
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-9">
+        <div class="card shadow">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0"><i class="fa fa-file-text"></i> 题解列表</h4>
+                {% if user.is_authenticated %}
+                <a href="{% url 'discussions:solution_create' %}" class="btn btn-success btn-sm">
+                    <i class="fa fa-plus"></i> 写题解
+                </a>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% for solution in solutions %}
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <h5 class="card-title">
+                                <a href="{% url 'discussions:solution_detail' solution.id %}">
+                                    {{ solution.title }}
+                                </a>
+                                {% if solution.is_pinned %}
+                                <span class="badge badge-warning ml-1">置顶</span>
+                                {% endif %}
+                                {% if solution.is_official %}
+                                <span class="badge badge-danger ml-1">官方</span>
+                                {% endif %}
+                            </h5>
+                            <small class="text-muted">
+                                {{ solution.created_at|date:"Y-m-d H:i" }}
+                            </small>
+                        </div>
+                        <p class="card-text text-muted">{{ solution.content|truncatechars:200 }}</p>
+                        
+                        {% if solution.problem %}
+                        <p class="card-text">
+                            <i class="fa fa-link"></i> 题目: 
+                            <a href="{% url 'problems:problem_detail' solution.problem.id %}">
+                                {{ solution.problem.id }}. {{ solution.problem.title }}
+                            </a>
+                        </p>
+                        {% endif %}
+                        
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <a href="{% url 'users:user_detail' solution.author.username %}">
+                                    {% if solution.author.avatar %}
+                                    <img src="{{ solution.author.avatar.url }}" alt="" class="rounded-circle" style="width: 24px; height: 24px; object-fit: cover;">
+                                    {% else %}
+                                    <div class="rounded-circle bg-secondary d-inline-flex align-items-center justify-content-center" style="width: 24px; height: 24px;">
+                                        <i class="fa fa-user text-white" style="font-size: 12px;"></i>
+                                    </div>
+                                    {% endif %}
+                                    {{ solution.author.username }}
+                                </a>
+                                {% if solution.language %}
+                                <span class="badge badge-info ml-2">{{ solution.language }}</span>
+                                {% endif %}
+                                {% for tag in solution.tags.all %}
+                                <span class="badge badge-secondary ml-1">{{ tag.name }}</span>
+                                {% endfor %}
+                            </div>
+                            <div class="text-muted">
+                                <span><i class="fa fa-eye"></i> {{ solution.view_count }}</span>
+                                <span class="ml-3"><i class="fa fa-thumbs-up"></i> {{ solution.like_count }}</span>
+                                <span class="ml-3"><i class="fa fa-comments"></i> {{ solution.comment_count }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center py-5">
+                    <i class="fa fa-file-text text-muted" style="font-size: 4em;"></i>
+                    <h3 class="mt-3 text-muted">暂无题解</h3>
+                    <p class="text-muted">
+                        {% if user.is_authenticated %}
+                        <a href="{% url 'discussions:solution_create' %}">分享第一篇题解</a> 吧！
+                        {% else %}
+                        请先 <a href="{% url 'users:login' %}">登录</a> 后写题解。
+                        {% endif %}
+                    </p>
+                </div>
+                {% endfor %}
+                
+                {% if solutions.paginator.num_pages > 1 %}
+                <nav aria-label="Page navigation">
+                    <ul class="pagination justify-content-center">
+                        {% if solutions.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ solutions.previous_page_number }}{% if search %}&search={{ search }}{% endif %}{% if language %}&language={{ language }}{% endif %}">上一页</a>
+                        </li>
+                        {% endif %}
+                        
+                        {% for num in solutions.paginator.page_range %}
+                            {% if solutions.number == num %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ num }}</span>
+                            </li>
+                            {% else %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ num }}{% if search %}&search={{ search }}{% endif %}{% if language %}&language={{ language }}{% endif %}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if solutions.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ solutions.next_page_number }}{% if search %}&search={{ search }}{% endif %}{% if language %}&language={{ language }}{% endif %}">下一页</a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

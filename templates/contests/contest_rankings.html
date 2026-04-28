@@ -1,0 +1,256 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ contest.title }} - 排名{% endblock %}
+
+{% block extra_js %}
+<script>
+var rankingSocket = null;
+var isConnected = false;
+
+function connectRankingWebSocket() {
+    var wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    var wsUrl = wsProtocol + '//' + window.location.host + '/ws/contest/{{ contest.id }}/ranking/';
+    
+    try {
+        rankingSocket = new WebSocket(wsUrl);
+        
+        rankingSocket.onopen = function(e) {
+            console.log('Ranking WebSocket connected');
+            isConnected = true;
+            updateConnectionStatus(true);
+        };
+        
+        rankingSocket.onmessage = function(e) {
+            var data = JSON.parse(e.data);
+            console.log('Received message:', data.type);
+            
+            if (data.type === 'initial_rankings' || data.type === 'ranking_updated') {
+                updateRankingTable(data.rankings);
+                showNotification('排名已更新', 'info');
+            } else if (data.type === 'submission_judged') {
+                showNotification('提交评测完成: ' + data.status, 'success');
+            } else if (data.type === 'pong') {
+                console.log('Pong received');
+            }
+        };
+        
+        rankingSocket.onclose = function(e) {
+            console.log('Ranking WebSocket disconnected');
+            isConnected = false;
+            updateConnectionStatus(false);
+            
+            setTimeout(function() {
+                console.log('Attempting to reconnect...');
+                connectRankingWebSocket();
+            }, 3000);
+        };
+        
+        rankingSocket.onerror = function(e) {
+            console.error('Ranking WebSocket error:', e);
+        };
+        
+    } catch (e) {
+        console.error('Failed to create WebSocket:', e);
+        updateConnectionStatus(false);
+    }
+}
+
+function updateConnectionStatus(connected) {
+    var statusEl = document.getElementById('connection-status');
+    if (statusEl) {
+        if (connected) {
+            statusEl.innerHTML = '<span class="badge badge-success"><i class="fa fa-link"></i> 实时更新</span>';
+        } else {
+            statusEl.innerHTML = '<span class="badge badge-secondary"><i class="fa fa-chain-broken"></i> 离线</span>';
+        }
+    }
+}
+
+function updateRankingTable(rankings) {
+    var tbody = document.querySelector('#ranking-table tbody');
+    if (!tbody || !rankings || rankings.length === 0) return;
+    
+    var newHtml = '';
+    
+    rankings.forEach(function(ranking, index) {
+        var rankDisplay = '';
+        if (ranking.rank === 1) {
+            rankDisplay = '<span class="text-warning"><i class="fa fa-trophy"></i> #' + ranking.rank + '</span>';
+        } else if (ranking.rank === 2) {
+            rankDisplay = '<span class="text-secondary"><i class="fa fa-trophy"></i> #' + ranking.rank + '</span>';
+        } else if (ranking.rank === 3) {
+            rankDisplay = '<span class="text-danger"><i class="fa fa-trophy"></i> #' + ranking.rank + '</span>';
+        } else {
+            rankDisplay = '<span class="text-muted">#' + ranking.rank + '</span>';
+        }
+        
+        newHtml += '<tr>' +
+            '<td>' + rankDisplay + '</td>' +
+            '<td>' +
+                '<a href="/users/u/' + escapeHtml(ranking.username) + '/">' +
+                    escapeHtml(ranking.nickname || ranking.username) +
+                '</a>' +
+            '</td>' +
+            '<td><strong class="text-success">' + ranking.total_score + '</strong></td>' +
+            '<td>' + ranking.total_penalty + '</td>' +
+            '<td>' + ranking.solved_problems + '</td>' +
+            '</tr>';
+    });
+    
+    tbody.innerHTML = newHtml;
+    
+    var card = document.querySelector('#ranking-table').closest('.card');
+    if (card) {
+        card.classList.add('border-primary');
+        setTimeout(function() {
+            card.classList.remove('border-primary');
+        }, 1000);
+    }
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function showNotification(message, type) {
+    var notificationId = 'notification-' + Date.now();
+    var alertClass = 'alert-info';
+    if (type === 'success') alertClass = 'alert-success';
+    if (type === 'warning') alertClass = 'alert-warning';
+    if (type === 'danger') alertClass = 'alert-danger';
+    
+    var notification = document.createElement('div');
+    notification.id = notificationId;
+    notification.className = 'alert ' + alertClass + ' alert-dismissible fade show fixed-top';
+    notification.style.cssText = 'top: 70px; right: 20px; left: auto; width: 300px; z-index: 9999;';
+    notification.innerHTML = 
+        '<button type="button" class="close" data-dismiss="alert">&times;</button>' +
+        '<i class="fa fa-info-circle"></i> ' + message;
+    
+    document.body.appendChild(notification);
+    
+    setTimeout(function() {
+        $(notification).alert('close');
+    }, 3000);
+}
+
+$(document).ready(function() {
+    connectRankingWebSocket();
+    
+    setInterval(function() {
+        if (rankingSocket && rankingSocket.readyState === WebSocket.OPEN) {
+            rankingSocket.send(JSON.stringify({
+                type: 'ping',
+                timestamp: Date.now()
+            }));
+        }
+    }, 30000);
+});
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="card shadow">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="mb-0 d-inline"><i class="fa fa-bar-chart"></i> {{ contest.title }} - 排名</h4>
+            <span id="connection-status" class="ml-3">
+                <span class="badge badge-secondary"><i class="fa fa-spinner fa-spin"></i> 连接中...</span>
+            </span>
+        </div>
+        <a href="{% url 'contests:contest_detail' contest.id %}" class="btn btn-secondary btn-sm">
+            <i class="fa fa-arrow-left"></i> 返回比赛详情
+        </a>
+    </div>
+    <div class="card-body">
+        {% if rankings %}
+        <div class="table-responsive">
+            <table class="table table-hover" id="ranking-table">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">排名</th>
+                        <th>用户</th>
+                        <th style="width: 100px;">总得分</th>
+                        <th style="width: 100px;">总罚时</th>
+                        <th style="width: 120px;">解决题目数</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ranking in rankings %}
+                    <tr>
+                        <td>
+                            {% if ranking.rank == 1 %}
+                                <span class="text-warning"><i class="fa fa-trophy"></i> #{{ ranking.rank }}</span>
+                            {% elif ranking.rank == 2 %}
+                                <span class="text-secondary"><i class="fa fa-trophy"></i> #{{ ranking.rank }}</span>
+                            {% elif ranking.rank == 3 %}
+                                <span class="text-danger"><i class="fa fa-trophy"></i> #{{ ranking.rank }}</span>
+                            {% else %}
+                                <span class="text-muted">#{{ ranking.rank }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'users:user_detail' ranking.participation.user.username %}">
+                                {% if ranking.participation.user.avatar %}
+                                    <img src="{{ ranking.participation.user.avatar.url }}" alt="" class="rounded-circle" style="width: 30px; height: 30px; object-fit: cover;">
+                                {% else %}
+                                    <div class="rounded-circle bg-secondary d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px;">
+                                        <i class="fa fa-user text-white" style="font-size: 14px;"></i>
+                                    </div>
+                                {% endif %}
+                                {{ ranking.participation.user.username }}
+                            </a>
+                        </td>
+                        <td>
+                            <strong class="text-success">{{ ranking.total_score }}</strong>
+                        </td>
+                        <td>{{ ranking.total_penalty }}</td>
+                        <td>{{ ranking.solved_problems }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        {% if rankings.paginator.num_pages > 1 %}
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if rankings.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ rankings.previous_page_number }}">上一页</a>
+                </li>
+                {% endif %}
+                
+                {% for num in rankings.paginator.page_range %}
+                    {% if rankings.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if rankings.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ rankings.next_page_number }}">下一页</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fa fa-bar-chart text-muted" style="font-size: 4em;"></i>
+            <h3 class="mt-3 text-muted">暂无排名数据</h3>
+            <p class="text-muted">请等待用户提交答案后查看排名。</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

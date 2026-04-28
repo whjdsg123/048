@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ contest_problem.letter }}. {{ problem.title }} - {{ contest.title }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card shadow mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">
+                    <a href="{% url 'contests:contest_detail' contest.id %}">{{ contest.title }}</a>
+                    - {{ contest_problem.letter }}. {{ problem.title }}
+                </h4>
+                <span class="badge badge-info">{{ contest_problem.points }} 分</span>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <i class="fa fa-clock-o text-primary"></i>
+                                    <strong>时间限制:</strong> {{ problem.time_limit }}ms
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <i class="fa fa-microchip text-warning"></i>
+                                    <strong>内存限制:</strong> {{ problem.memory_limit }}MB
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <i class="fa fa-star text-success"></i>
+                                    <strong>分值:</strong> {{ contest_problem.points }} 分
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <h5><i class="fa fa-file-text"></i> 题目描述</h5>
+                <div class="border rounded p-3 mb-3 bg-white">
+                    {{ problem.description|linebreaks }}
+                </div>
+                
+                <h5><i class="fa fa-arrow-right"></i> 输入说明</h5>
+                <div class="border rounded p-3 mb-3 bg-white">
+                    {{ problem.input_description|linebreaks }}
+                </div>
+                
+                <h5><i class="fa fa-arrow-left"></i> 输出说明</h5>
+                <div class="border rounded p-3 mb-3 bg-white">
+                    {{ problem.output_description|linebreaks }}
+                </div>
+                
+                {% if sample_cases %}
+                <h5><i class="fa fa-exchange"></i> 样例</h5>
+                {% for sample in sample_cases %}
+                <div class="card mb-2">
+                    <div class="card-header">
+                        样例 {{ forloop.counter }}
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <strong>输入:</strong>
+                                <pre>{{ sample.input_data }}</pre>
+                            </div>
+                            <div class="col-md-6">
+                                <strong>输出:</strong>
+                                <pre>{{ sample.expected_output }}</pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                {% endif %}
+            </div>
+            <div class="card-footer text-center">
+                <a href="{% url 'contests:contest_submit' contest.id contest_problem.problem_order %}" class="btn btn-primary btn-lg">
+                    <i class="fa fa-code"></i> 提交代码
+                </a>
+                <a href="{% url 'contests:contest_detail' contest.id %}" class="btn btn-secondary btn-lg ml-2">
+                    <i class="fa fa-arrow-left"></i> 返回比赛
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card shadow sidebar">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-list"></i> 比赛题目</h5>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for cp in contest.contestproblem_set.all %}
+                <a href="{% url 'contests:contest_problem_detail' contest.id cp.problem_order %}" 
+                   class="list-group-item list-group-item-action {% if contest_problem == cp %}active{% endif %}">
+                    <strong>{{ cp.letter }}.</strong> {{ cp.problem.title }}
+                    <span class="badge badge-pill badge-info float-right">{{ cp.points }}分</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <div class="card shadow mt-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fa fa-info-circle"></i> 比赛信息</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>比赛:</strong> {{ contest.title }}</p>
+                <p><strong>开始时间:</strong> {{ contest.start_time|date:"Y-m-d H:i" }}</p>
+                <p><strong>结束时间:</strong> {{ contest.end_time|date:"Y-m-d H:i" }}</p>
+                <hr>
+                <a href="{% url 'contests:contest_rankings' contest.id %}" class="btn btn-info btn-block">
+                    <i class="fa fa-bar-chart"></i> 查看排名
+                </a>
+                <a href="{% url 'contests:contest_my_submissions' contest.id %}" class="btn btn-primary btn-block mt-2">
+                    <i class="fa fa-history"></i> 我的提交
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
