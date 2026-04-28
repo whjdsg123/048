@@ -3,9 +3,153 @@ import tempfile
 import time
 import subprocess
 import shutil
+import threading
+import logging
 from pathlib import Path
+from datetime import datetime
 from django.conf import settings
 import docker
+
+logger = logging.getLogger(__name__)
+
+
+class DockerHealthChecker:
+    _instance = None
+    _lock = threading.Lock()
+    _last_check = None
+    _check_interval = 30
+    _is_healthy = True
+    _consecutive_failures = 0
+    _max_failures = 3
+    
+    def __new__(cls):
+        if cls._instance is None:
+            with cls._lock:
+                if cls._instance is None:
+                    cls._instance = super().__new__(cls)
+        return cls._instance
+    
+    def __init__(self):
+        self._client = None
+    
+    def get_client(self):
+        if self._client is None:
+            try:
+                self._client = docker.from_env(timeout=10)
+            except Exception as e:
+                logger.error(f"Failed to create Docker client: {e}")
+                self._is_healthy = False
+                raise
+        return self._client
+    
+    def check_docker_health(self):
+        now = time.time()
+        if self._last_check and (now - self._last_check) < self._check_interval:
+            return self._is_healthy
+        
+        with self._lock:
+            if self._last_check and (now - self._last_check) < self._check_interval:
+                return self._is_healthy
+            
+            try:
+                client = self.get_client()
+                client.ping()
+                self._is_healthy = True
+                self._consecutive_failures = 0
+                logger.info("Docker health check passed")
+            except Exception as e:
+                self._consecutive_failures += 1
+                logger.error(f"Docker health check failed ({self._consecutive_failures}/{self._max_failures}): {e}")
+                
+                if self._consecutive_failures >= self._max_failures:
+                    self._is_healthy = False
+                    self.attempt_recovery()
+            
+            self._last_check = now
+            return self._is_healthy
+    
+    def attempt_recovery(self):
+        logger.warning("Attempting Docker recovery...")
+        try:
+            if self._client:
+                try:
+                    self._client.close()
+                except:
+                    pass
+            self._client = None
+            
+            try:
+                self._client = docker.from_env(timeout=30)
+                self._client.ping()
+                self._is_healthy = True
+                self._consecutive_failures = 0
+                logger.info("Docker recovery successful")
+                return True
+            except Exception as e:
+                logger.error(f"Docker recovery failed: {e}")
+                return False
+        except Exception as e:
+            logger.error(f"Docker recovery error: {e}")
+            return False
+    
+    def cleanup_stale_containers(self):
+        try:
+            client = self.get_client()
+            containers = client.containers.list(
+                all=True,
+                filters={'name': 'oj_submission_'}
+            )
+            
+            cleanup_count = 0
+            for container in containers:
+                try:
+                    container_name = container.name
+                    created_at = container.attrs.get('Created', '')
+                    
+                    try:
+                        created_time = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
+                        age_seconds = (datetime.now(created_time.tzinfo) - created_time).total_seconds()
+                        
+                        if age_seconds > 300:
+                            container.remove(force=True)
+                            cleanup_count += 1
+                            logger.info(f"Cleaned up stale container: {container_name}")
+                    except Exception as e:
+                        logger.warning(f"Error checking container age: {e}")
+                        
+                except Exception as e:
+                    logger.warning(f"Error removing container: {e}")
+            
+            if cleanup_count > 0:
+                logger.info(f"Cleaned up {cleanup_count} stale containers")
+            
+            return cleanup_count
+        except Exception as e:
+            logger.error(f"Error during container cleanup: {e}")
+            return 0
+    
+    def check_image_availability(self, image_name):
+        try:
+            client = self.get_client()
+            client.images.get(image_name)
+            return True
+        except docker.errors.ImageNotFound:
+            logger.warning(f"Image {image_name} not found locally, will try to pull")
+            return False
+        except Exception as e:
+            logger.error(f"Error checking image {image_name}: {e}")
+            return False
+    
+    def pull_image(self, image_name):
+        try:
+            client = self.get_client()
+            logger.info(f"Pulling image: {image_name}")
+            client.images.pull(image_name)
+            logger.info(f"Successfully pulled image: {image_name}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to pull image {image_name}: {e}")
+            return False
 
 
 class CodeFile:
@@ -49,7 +193,10 @@ class CodeFile:
     
     def cleanup(self):
         if self.temp_dir and os.path.exists(self.temp_dir):
-            shutil.rmtree(self.temp_dir, ignore_errors=True)
+            try:
+                shutil.rmtree(self.temp_dir, ignore_errors=True)
+            except Exception as e:
+                logger.warning(f"Error cleaning up temp directory: {e}")
     
     def __enter__(self):
         self.create_temp_files()
@@ -61,20 +208,36 @@ class CodeFile:
 
 class DockerJudger:
     def __init__(self):
-        self.client = docker.from_env()
+        self.health_checker = DockerHealthChecker()
+        self.client = None
         self.images = {
             'cpp': 'gcc:latest',
             'c': 'gcc:latest',
             'java': 'openjdk:11',
             'python': 'python:3.11',
         }
+        self._initialize_client()
+    
+    def _initialize_client(self):
+        if not self.health_checker.check_docker_health():
+            raise RuntimeError("Docker is not available")
+        self.client = self.health_checker.get_client()
+    
+    def ensure_image_available(self, language):
+        image_name = self.images.get(language)
+        if not image_name:
+            return False
+        
+        if not self.health_checker.check_image_availability(image_name):
+            return self.health_checker.pull_image(image_name)
+        return True
     
     def get_container_name(self, submission_id):
         return f"oj_submission_{submission_id}_{int(time.time())}"
     
     def compile_cpp(self, source_path, temp_dir):
-        container_name = self.get_container_name(os.getpid())
-        executable_path = os.path.join(temp_dir, 'main')
+        if not self.ensure_image_available('cpp'):
+            return False, "Docker image gcc:latest not available"
         
         try:
             container = self.client.containers.run(
@@ -86,16 +249,22 @@ class DockerJudger:
                 mem_limit='512m',
                 cpu_period=100000,
                 cpu_quota=100000,
+                network_disabled=True,
             )
             return True, None
         except docker.errors.ContainerError as e:
             return False, e.stderr.decode('utf-8', errors='ignore')
+        except docker.errors.APIError as e:
+            logger.error(f"Docker API error during C++ compile: {e}")
+            self.health_checker._is_healthy = False
+            return False, f"Docker API error: {str(e)}"
         except Exception as e:
+            logger.error(f"Unexpected error during C++ compile: {e}")
             return False, str(e)
     
     def compile_c(self, source_path, temp_dir):
-        container_name = self.get_container_name(os.getpid())
-        executable_path = os.path.join(temp_dir, 'main')
+        if not self.ensure_image_available('c'):
+            return False, "Docker image gcc:latest not available"
         
         try:
             container = self.client.containers.run(
@@ -107,14 +276,23 @@ class DockerJudger:
                 mem_limit='512m',
                 cpu_period=100000,
                 cpu_quota=100000,
+                network_disabled=True,
             )
             return True, None
         except docker.errors.ContainerError as e:
             return False, e.stderr.decode('utf-8', errors='ignore')
+        except docker.errors.APIError as e:
+            logger.error(f"Docker API error during C compile: {e}")
+            self.health_checker._is_healthy = False
+            return False, f"Docker API error: {str(e)}"
         except Exception as e:
+            logger.error(f"Unexpected error during C compile: {e}")
             return False, str(e)
     
     def compile_java(self, source_path, temp_dir):
+        if not self.ensure_image_available('java'):
+            return False, "Docker image openjdk:11 not available"
+        
         try:
             container = self.client.containers.run(
                 self.images['java'],
@@ -125,16 +303,39 @@ class DockerJudger:
                 mem_limit='512m',
                 cpu_period=100000,
                 cpu_quota=100000,
+                network_disabled=True,
             )
             return True, None
         except docker.errors.ContainerError as e:
             return False, e.stderr.decode('utf-8', errors='ignore')
+        except docker.errors.APIError as e:
+            logger.error(f"Docker API error during Java compile: {e}")
+            self.health_checker._is_healthy = False
+            return False, f"Docker API error: {str(e)}"
         except Exception as e:
+            logger.error(f"Unexpected error during Java compile: {e}")
             return False, str(e)
     
     def run_executable(self, temp_dir, language, input_data, time_limit, memory_limit):
+        if not self.health_checker.check_docker_health():
+            return {
+                'status': 'IE',
+                'output': 'Docker service unavailable',
+                'execution_time': 0,
+                'memory_used': 0,
+                'error': 'Docker health check failed',
+            }
+        
+        if not self.ensure_image_available(language):
+            return {
+                'status': 'IE',
+                'output': f'Docker image {self.images[language]} not available',
+                'execution_time': 0,
+                'memory_used': 0,
+                'error': 'Image not available',
+            }
+        
         time_limit_sec = time_limit / 1000.0
-        memory_limit_bytes = memory_limit * 1024 * 1024
         
         input_file = os.path.join(temp_dir, 'input.txt')
         output_file = os.path.join(temp_dir, 'output.txt')
@@ -146,7 +347,7 @@ class DockerJudger:
             'cpp': '/code/main',
             'c': '/code/main',
             'java': 'java -cp /code Main',
-            'python': f"python /code/{os.path.basename(os.path.join(temp_dir, 'main.py'))}",
+            'python': 'python /code/main.py',
         }
         
         if language == 'python':
@@ -160,23 +361,25 @@ class DockerJudger:
                 class_name = class_files[0].replace('.class', '')
                 commands['java'] = f"java -cp /code {class_name}"
         
-        run_command = f"sh -c 'timeout {time_limit_sec + 1} {commands[language]} < /code/input.txt > /code/output.txt 2>&1'"
+        run_command = f"sh -c 'timeout {time_limit_sec + 2} {commands[language]} < /code/input.txt > /code/output.txt 2>&1'"
         
         start_time = time.time()
+        container = None
         
         try:
             container = self.client.containers.run(
                 self.images[language],
                 command=run_command,
                 volumes={temp_dir: {'bind': '/code', 'mode': 'rw'}},
-                detach=False,
-                remove=True,
+                detach=True,
                 mem_limit=f"{memory_limit}m",
                 cpu_period=100000,
                 cpu_quota=int(time_limit_sec * 100000),
                 network_disabled=True,
                 read_only=False,
             )
+            
+            wait_result = container.wait(timeout=time_limit_sec + 5)
             execution_time = (time.time() - start_time) * 1000
             
             if os.path.exists(output_file):
@@ -185,6 +388,37 @@ class DockerJudger:
             else:
                 output = ''
             
+            exit_code = wait_result.get('StatusCode', 0)
+            
+            if exit_code == 137 or exit_code == 124:
+                return {
+                    'status': 'TLE',
+                    'output': output,
+                    'execution_time': execution_time,
+                    'memory_used': 0,
+                }
+            
+            if exit_code != 0:
+                try:
+                    logs = container.logs(stderr=True, stdout=False).decode('utf-8', errors='ignore')
+                except:
+                    logs = ''
+                
+                if 'MemoryError' in logs or 'java.lang.OutOfMemoryError' in logs or 'Killed' in logs:
+                    return {
+                        'status': 'MLE',
+                        'output': logs,
+                        'execution_time': execution_time,
+                        'memory_used': 0,
+                    }
+                
+                return {
+                    'status': 'RE',
+                    'output': logs or output,
+                    'execution_time': execution_time,
+                    'memory_used': 0,
+                }
+            
             return {
                 'status': 'AC',
                 'output': output,
@@ -192,50 +426,31 @@ class DockerJudger:
                 'memory_used': 0,
             }
             
-        except docker.errors.ContainerError as e:
-            execution_time = (time.time() - start_time) * 1000
-            
-            if e.exit_status == 137:
-                return {
-                    'status': 'TLE',
-                    'output': '',
-                    'execution_time': execution_time,
-                    'memory_used': 0,
-                }
-            
-            stderr = e.stderr.decode('utf-8', errors='ignore') if e.stderr else ''
-            
-            if 'MemoryError' in stderr or 'java.lang.OutOfMemoryError' in stderr:
-                return {
-                    'status': 'MLE',
-                    'output': stderr,
-                    'execution_time': execution_time,
-                    'memory_used': 0,
-                }
-            
-            if 'timed out' in stderr.lower() or 'timeout' in str(e).lower():
-                return {
-                    'status': 'TLE',
-                    'output': stderr,
-                    'execution_time': execution_time,
-                    'memory_used': 0,
-                }
-            
+        except docker.errors.APIError as e:
+            logger.error(f"Docker API error during execution: {e}")
+            self.health_checker._is_healthy = False
             return {
-                'status': 'RE',
-                'output': stderr,
-                'execution_time': execution_time,
+                'status': 'IE',
+                'output': f'Docker API error: {str(e)}',
+                'execution_time': (time.time() - start_time) * 1000,
                 'memory_used': 0,
+                'error': str(e),
             }
-            
         except Exception as e:
-            execution_time = (time.time() - start_time) * 1000
+            logger.error(f"Unexpected error during execution: {e}")
             return {
                 'status': 'IE',
                 'output': str(e),
-                'execution_time': execution_time,
+                'execution_time': (time.time() - start_time) * 1000,
                 'memory_used': 0,
+                'error': str(e),
             }
+        finally:
+            if container:
+                try:
+                    container.remove(force=True)
+                except Exception as e:
+                    logger.warning(f"Error removing container: {e}")
     
     def compile(self, language, source_path, temp_dir):
         if language == 'cpp':
@@ -250,6 +465,18 @@ class DockerJudger:
             return False, f"Unsupported language: {language}"
     
     def judge(self, submission, test_cases):
+        if not self.health_checker.check_docker_health():
+            return {
+                'status': 'IE',
+                'error_message': 'Docker service is not available. Please contact administrator.',
+                'score': 0,
+                'execution_time': 0,
+                'memory_used': 0,
+                'test_case_results': [],
+            }
+        
+        self.health_checker.cleanup_stale_containers()
+        
         results = []
         total_score = 0
         max_time = 0
@@ -361,7 +588,18 @@ def judge_submission(submission):
     from submissions.models import SubmissionTestCase
     from datetime import datetime
     
-    judger = DockerJudger()
+    try:
+        judger = DockerJudger()
+    except RuntimeError as e:
+        return {
+            'status': 'IE',
+            'error_message': str(e),
+            'score': 0,
+            'execution_time': 0,
+            'memory_used': 0,
+            'test_case_results': [],
+        }
+    
     test_cases = list(submission.problem.test_cases.all())
     
     if not test_cases:

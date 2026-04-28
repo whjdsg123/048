@@ -22,6 +22,7 @@ DEBUG = True
 ALLOWED_HOSTS = ['*']
 
 INSTALLED_APPS = [
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -33,6 +34,7 @@ INSTALLED_APPS = [
     'taggit',
     'markdownx',
     'corsheaders',
+    'channels',
     'users',
     'problems',
     'submissions',
@@ -40,6 +42,17 @@ INSTALLED_APPS = [
     'discussions',
     'judge',
 ]
+
+ASGI_APPLICATION = 'oj_platform.asgi.application'
+
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            'hosts': [('127.0.0.1', 6379)],
+        },
+    },
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
